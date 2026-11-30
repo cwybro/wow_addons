@@ -1,0 +1,8 @@
+## Interface: 120001, 110207
+## Title: ColorSequence
+## Notes: Four customizable color buttons that build a left-to-right color sequence.
+## Author: You
+## Version: 1.0.0
+## SavedVariables: ColorSequenceDB
+
+ColorSequence.lua

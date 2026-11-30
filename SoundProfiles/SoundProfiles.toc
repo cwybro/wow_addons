@@ -1,0 +1,10 @@
+## Interface: 120000, 120001, 120005, 120100
+## Title: Sound Profiles
+## Notes: Save and auto-apply sound settings per audio output device.
+## Author: you
+## Version: 1.0.0
+## SavedVariables: SoundProfilesDB
+## IconTexture: Interface\Icons\INV_Misc_Horn_01
+## AddonCompartmentFunc: SoundProfiles_OnAddonCompartmentClick
+
+SoundProfiles.lua

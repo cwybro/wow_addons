@@ -1,0 +1,8 @@
+## Interface: 120001, 110207
+## Title: XPTracker
+## Notes: Tracks XP gained over a session and per instance run (delves, dungeons), with XP/hour and time to level.
+## Author: You
+## Version: 1.0.0
+## SavedVariablesPerCharacter: XPTrackerDB
+
+XPTracker.lua
