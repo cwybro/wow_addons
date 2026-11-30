@@ -2,9 +2,11 @@
 
 Save WoW sound settings per audio output device, and apply them automatically when you switch devices.
 
+![SoundProfiles window mockup](../docs/soundprofiles.svg)
+
 ## Install
 
-Copy the `SoundProfiles` folder into:
+See the [repo README](../README.md#installing), or copy the `SoundProfiles` folder into:
 
 - macOS: `/Applications/World of Warcraft/_retail_/Interface/AddOns/`
 - Windows: `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\`

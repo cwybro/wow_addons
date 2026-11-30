@@ -1,17 +1,38 @@
 # wow_addons
 
-Personal World of Warcraft (retail) addons, one per subdirectory.
+Small World of Warcraft (retail) addons, one per folder. Each folder has its own README.
 
-| Addon | Slash | Description |
-|---|---|---|
-| [XPTracker](XPTracker/) | `/xpt` | Session and per-instance XP tracking, XP/hour, time to level, AFK pause |
-| [ColorSequence](ColorSequence/) | `/cseq` | Four customizable color buttons that build a left-to-right color sequence |
-| [SoundProfiles](SoundProfiles/) | `/sndp` | Saves sound settings per audio output device and applies them when the device changes |
+## [XPTracker](XPTracker/)
+
+Session and per-instance XP tracking: XP/hour, time to next level, a summary of each delve or dungeon run, and auto-pause while AFK. `/xpt`
+
+<a href="XPTracker/"><img src="docs/xptracker.svg" alt="XPTracker" width="620"></a>
+
+## [SoundProfiles](SoundProfiles/)
+
+Saves your sound settings per audio output device and applies them when you switch devices. `/sndp`
+
+<a href="SoundProfiles/"><img src="docs/soundprofiles.svg" alt="SoundProfiles" width="620"></a>
+
+## [ColorSequence](ColorSequence/)
+
+Four customizable color buttons that build a left-to-right color sequence. `/cseq`
+
+<a href="ColorSequence/"><img src="docs/colorsequence.svg" alt="ColorSequence" width="470"></a>
+
+> Images are mockups drawn to match each addon's layout, not in-game screenshots.
 
 ## Installing
 
-Each subdirectory is symlinked into the game's AddOns folder, so edits here are live after `/reload`:
+Copy (or symlink) the addon folders you want into your AddOns folder:
+
+- macOS: `/Applications/World of Warcraft/_retail_/Interface/AddOns/`
+- Windows: `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\`
+
+Symlinking keeps the game in sync with this repo, so edits are live after `/reload` (macOS, from the repo root):
 
 ```bash
 for a in XPTracker ColorSequence SoundProfiles; do ln -s "$PWD/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
 ```
+
+Only copy the addon folders. `docs/` holds the README images and isn't an addon.
