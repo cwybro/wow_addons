@@ -16,7 +16,7 @@ Saves your sound settings per audio output device and applies them when you swit
 
 ## [ColorSequence](ColorSequence/)
 
-Four customizable color buttons that build a left-to-right color sequence. `/cseq`
+Four customizable color buttons that build a left-to-right color sequence, made for the Azta'rec memory phases in the Venomfall Deeps delve. `/cseq`
 
 <a href="ColorSequence/"><img src="docs/colorsequence.svg" alt="ColorSequence" width="470"></a>
 

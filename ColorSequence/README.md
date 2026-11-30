@@ -2,6 +2,8 @@
 
 Four customizable color buttons that build a left-to-right color sequence.
 
+Built for [Azta'rec](https://www.wowhead.com/guide/midnight/delves-season-2-nemesis-boss-aztarec), the Midnight Season 2 Nemesis boss in Venomfall Deeps on the Coiled Isle. Each intermission shows a sequence of colored safe spots (5, then 6, then 7) that you have to repeat later. Click the colors as they appear, then read the sequence back. Other addons exist for this fight; this one aims to be the simplest: four buttons, a row of swatches, and a Reset.
+
 ![ColorSequence window mockup](../docs/colorsequence.svg)
 
 ## Use
