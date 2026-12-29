@@ -43,4 +43,6 @@ Symlinking keeps the game in sync with this repo, so edits are live after `/relo
 for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt ClimbRate; do ln -s "$PWD/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
 ```
 
+If Git then shows addon files as modified when you haven't edited them, it's probably file permissions changing. To ignore that in your clone, run `git config core.fileMode false`.
+
 Only copy the addon folders. `docs/` holds the README images and isn't an addon.
