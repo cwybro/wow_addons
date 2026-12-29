@@ -1,30 +1,30 @@
 # wow_addons
 
-Small World of Warcraft (retail) addons, one per folder. Each folder has its own README.
+Small World of Warcraft (retail) addons, one per folder in [`addons/`](addons/). Each folder has its own README.
 
-## [XPTracker](XPTracker/)
+## [XPTracker](addons/XPTracker/)
 
 Session and per-instance XP tracking: XP/hour, time to next level, a summary of each delve or dungeon run, and auto-pause while AFK. `/xpt`
 
-<a href="XPTracker/"><img src="docs/xptracker.svg" alt="XPTracker" width="620"></a>
+<a href="addons/XPTracker/"><img src="docs/xptracker.svg" alt="XPTracker" width="620"></a>
 
-## [SoundProfiles](SoundProfiles/)
+## [SoundProfiles](addons/SoundProfiles/)
 
 Saves your sound settings per audio output device and applies them when you switch devices. `/sndp`
 
-<a href="SoundProfiles/"><img src="docs/soundprofiles.svg" alt="SoundProfiles" width="620"></a>
+<a href="addons/SoundProfiles/"><img src="docs/soundprofiles.svg" alt="SoundProfiles" width="620"></a>
 
-## [ColorSequence](ColorSequence/)
+## [ColorSequence](addons/ColorSequence/)
 
 Four customizable color buttons that build a left-to-right color sequence, made for the Azta'rec memory phases in the Venomfall Deeps delve. `/cseq`
 
-<a href="ColorSequence/"><img src="docs/colorsequence.svg" alt="ColorSequence" width="470"></a>
+<a href="addons/ColorSequence/"><img src="docs/colorsequence.svg" alt="ColorSequence" width="470"></a>
 
-## [UseItOrLoseIt](UseItOrLoseIt/)
+## [UseItOrLoseIt](addons/UseItOrLoseIt/)
 
 Finds season-limited and exchangeable items (Medal of Conquest, Finery Funds, Ascendant Venomstone) across your characters, and reminds you before they go to waste. `/uiol`
 
-<a href="UseItOrLoseIt/"><img src="docs/useitorloseit.svg" alt="UseItOrLoseIt" width="620"></a>
+<a href="addons/UseItOrLoseIt/"><img src="docs/useitorloseit.svg" alt="UseItOrLoseIt" width="620"></a>
 
 > Images are mockups drawn to match each addon's layout, not in-game screenshots.
 
@@ -38,12 +38,12 @@ Copy (or symlink) the addon folders you want into your AddOns folder:
 Symlinking keeps the game in sync with this repo, so edits are live after `/reload` (macOS, from the repo root):
 
 ```bash
-for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt; do ln -s "$PWD/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
+for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt; do ln -s "$PWD/addons/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
 ```
 
 If Git then shows addon files as modified when you haven't edited them, it's probably file permissions changing. To ignore that in your clone, run `git config core.fileMode false`.
 
-Only copy the addon folders. `docs/` holds the README images and `tests/` the unit tests; neither is an addon.
+Copy the folders inside `addons/`, not `addons/` itself.
 
 ## Developing
 

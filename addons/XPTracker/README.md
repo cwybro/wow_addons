@@ -2,7 +2,7 @@
 
 Track how much XP you earn per session and per instance run, with XP/hour and an estimated time to your next level.
 
-![XPTracker window mockup](../docs/xptracker.svg)
+![XPTracker window mockup](../../docs/xptracker.svg)
 
 ## Features
 
