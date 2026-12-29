@@ -166,7 +166,7 @@ local function Login(character, bags)
     game.character = character
     game.bags = bags or game.bags
     frames, timers = {}, {}
-    T.load("UseItOrLoseIt/UseItOrLoseIt.lua", "UseItOrLoseIt")
+    T.load("addons/UseItOrLoseIt/UseItOrLoseIt.lua", "UseItOrLoseIt")
     Fire("ADDON_LOADED", "UseItOrLoseIt")
     Fire("PLAYER_ENTERING_WORLD", true)
 end

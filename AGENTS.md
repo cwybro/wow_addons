@@ -1,6 +1,6 @@
 # Working on these addons
 
-For coding agents, and anyone else changing this repo. Each folder with a `.toc` file is one World of Warcraft (retail) addon.
+For coding agents, and anyone else changing this repo. Each folder in `addons/` is one World of Warcraft (retail) addon. Unit tests are in `tests/`, and README images in `docs/`.
 
 ## Before you call a change done
 
@@ -14,7 +14,7 @@ GitHub runs 1 and 2 on every pull request. To run them yourself on macOS: `brew 
 
 ## Style
 
-Match the addon you're in. `UseItOrLoseIt/UseItOrLoseIt.lua` is the reference for new ones.
+Match the addon you're in. `addons/UseItOrLoseIt/UseItOrLoseIt.lua` is the reference for new ones.
 
 - One Lua file per addon, no libraries, 4-space indents, lines up to 140 characters.
 - Divide the file into sections with comment banners: helpers, logic, UI, slash commands, events.
