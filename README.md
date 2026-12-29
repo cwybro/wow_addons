@@ -24,6 +24,10 @@ Four customizable color buttons that build a left-to-right color sequence, made 
 
 Finds season-limited and exchangeable warbound items (Medal of Conquest, Finery Funds) across your characters, and reminds you before they go to waste. `/uiol`
 
+## [ClimbRate](ClimbRate/)
+
+Compares your Solo Shuffle and Battleground Blitz season across characters and specs: rating, win rate, rating per match and distance to the next rank. `/climb`
+
 > Images are mockups drawn to match each addon's layout, not in-game screenshots.
 
 ## Installing
@@ -36,7 +40,7 @@ Copy (or symlink) the addon folders you want into your AddOns folder:
 Symlinking keeps the game in sync with this repo, so edits are live after `/reload` (macOS, from the repo root):
 
 ```bash
-for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt; do ln -s "$PWD/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
+for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt ClimbRate; do ln -s "$PWD/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
 ```
 
 Only copy the addon folders. `docs/` holds the README images and isn't an addon.
