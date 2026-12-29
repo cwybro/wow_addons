@@ -41,4 +41,8 @@ for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt; do ln -s "$PWD/$a"
 
 If Git then shows addon files as modified when you haven't edited them, it's probably file permissions changing. To ignore that in your clone, run `git config core.fileMode false`.
 
-Only copy the addon folders. `docs/` holds the README images and isn't an addon.
+Only copy the addon folders. `docs/` holds the README images and `tests/` the unit tests; neither is an addon.
+
+## Developing
+
+[AGENTS.md](AGENTS.md) covers style, tests, linting and performance, for people as well as coding agents. GitHub runs `luacheck .` and `lua tests/run.lua` on every pull request.

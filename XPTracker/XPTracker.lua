@@ -180,7 +180,8 @@ local function OnXPUpdate()
     local cur, max = UnitXP("player"), UnitXPMax("player")
     local level = UnitLevel("player")
 
-    local gained, levelsUp = 0, 0
+    local gained
+    local levelsUp = 0
     if level > lastLevel or cur < lastXP then
         -- leveled up: remainder of the old level + progress into the new one
         gained = math.max(0, lastMax - lastXP) + cur
