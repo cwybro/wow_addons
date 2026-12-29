@@ -1,0 +1,47 @@
+# Use It or Lose It
+
+Finds warbound items that are easy to forget until their season or expansion is over, such as Medal of Conquest and Finery Funds, and shows which of your characters has them.
+
+## Install
+
+See the [repo README](../README.md#installing), or copy the `UseItOrLoseIt` folder into:
+
+- macOS: `/Applications/World of Warcraft/_retail_/Interface/AddOns/`
+- Windows: `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\`
+
+## Use
+
+Log in to each character once, and open a bank on each to include its bank and the Warband Bank. Then click the pocket watch on the minimap to open the window (or use `/uiol`, `/useitorloseit`, or the addon compartment). Drag the button to move it around the minimap, or hover over it to see what needs using.
+
+| Section | What's in it |
+|---|---|
+| Use before the season ends | Warbound items whose tooltip names a season ("Must be used during Midnight Season 2") |
+| Exchange at a vendor | Warbound items whose tooltip says they can be exchanged |
+| Pinned | Anything else you pinned |
+| Other warbound items, Ignored | Hidden unless "Show other and ignored items" is on |
+
+Left-click an item to pin it, right-click to ignore it. Click again to undo.
+
+Reminders appear in chat:
+- **At login:** current season items, exchange tokens from the current expansion, and pinned items, on any character.
+- **At the bank:** the same kinds of items that this character is carrying, once per session.
+
+### Slash commands
+
+| Command | What it does |
+|---|---|
+| `/uiol` | Show or hide the window |
+| `/uiol list` | Print tracked items in chat |
+| `/uiol remind` | Turn reminders on or off |
+| `/uiol minimap` | Show or hide the minimap button |
+| `/uiol chars` | List scanned characters |
+| `/uiol forget Name-Realm` | Remove a deleted or renamed character |
+
+## Limits
+
+- Items are recognised by English tooltip text. On other clients, pin items by hand.
+- Counts for other characters are from the last time you played them. Mail isn't scanned.
+- Equippable gear is left out.
+- "Season over?" means the PvP season number changed since the item was first seen.
+
+Data is saved account-wide in `WTF/Account/<account>/SavedVariables/UseItOrLoseIt.lua`.

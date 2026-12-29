@@ -20,6 +20,10 @@ Four customizable color buttons that build a left-to-right color sequence, made 
 
 <a href="ColorSequence/"><img src="docs/colorsequence.svg" alt="ColorSequence" width="470"></a>
 
+## [UseItOrLoseIt](UseItOrLoseIt/)
+
+Finds season-limited and exchangeable warbound items (Medal of Conquest, Finery Funds) across your characters, and reminds you before they go to waste. `/uiol`
+
 > Images are mockups drawn to match each addon's layout, not in-game screenshots.
 
 ## Installing
@@ -32,7 +36,7 @@ Copy (or symlink) the addon folders you want into your AddOns folder:
 Symlinking keeps the game in sync with this repo, so edits are live after `/reload` (macOS, from the repo root):
 
 ```bash
-for a in XPTracker ColorSequence SoundProfiles; do ln -s "$PWD/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
+for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt; do ln -s "$PWD/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
 ```
 
 Only copy the addon folders. `docs/` holds the README images and isn't an addon.
