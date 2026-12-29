@@ -22,7 +22,9 @@ Four customizable color buttons that build a left-to-right color sequence, made 
 
 ## [UseItOrLoseIt](UseItOrLoseIt/)
 
-Finds season-limited and exchangeable warbound items (Medal of Conquest, Finery Funds) across your characters, and reminds you before they go to waste. `/uiol`
+Finds season-limited and exchangeable items (Medal of Conquest, Finery Funds, Ascendant Venomstone) across your characters, and reminds you before they go to waste. `/uiol`
+
+<a href="UseItOrLoseIt/"><img src="docs/useitorloseit.svg" alt="UseItOrLoseIt" width="620"></a>
 
 > Images are mockups drawn to match each addon's layout, not in-game screenshots.
 
