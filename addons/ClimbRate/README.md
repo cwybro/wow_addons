@@ -4,7 +4,7 @@ Compares your Solo Shuffle and Battleground Blitz season across characters and s
 
 ## Install
 
-See the [repo README](../README.md#installing), or copy the `ClimbRate` folder into:
+See the [repo README](../../README.md#installing), or copy the `ClimbRate` folder into:
 
 - macOS: `/Applications/World of Warcraft/_retail_/Interface/AddOns/`
 - Windows: `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\`

@@ -185,7 +185,7 @@ local function Login(character)
     game.character = character
     game.cache = {}
     frames, timers = {}, {}
-    T.load("ClimbRate/ClimbRate.lua", "ClimbRate")
+    T.load("addons/ClimbRate/ClimbRate.lua", "ClimbRate")
     Fire("ADDON_LOADED", "ClimbRate")
     EnterWorld()
 end

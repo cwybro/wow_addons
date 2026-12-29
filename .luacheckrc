@@ -31,7 +31,7 @@ globals = { "ColorPickerFrame", "SlashCmdList", "StaticPopupDialogs" }
 
 -- The only globals each addon may create.
 for _, addon in ipairs({ "ClimbRate", "ColorSequence", "SoundProfiles", "UseItOrLoseIt", "XPTracker" }) do
-    files[addon .. "/*.lua"] = {
+    files["addons/" .. addon .. "/*.lua"] = {
         globals = {
             addon .. "DB",
             addon .. "_OnAddonCompartmentClick",

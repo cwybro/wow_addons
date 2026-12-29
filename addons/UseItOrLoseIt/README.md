@@ -2,11 +2,11 @@
 
 Finds warbound and season items that are easy to forget until their season or expansion is over, such as Medal of Conquest, Finery Funds and Ascendant Venomstone, and shows which of your characters has them.
 
-![Use It or Lose It window mockup](../docs/useitorloseit.svg)
+![Use It or Lose It window mockup](../../docs/useitorloseit.svg)
 
 ## Install
 
-See the [repo README](../README.md#installing), or copy the `UseItOrLoseIt` folder into:
+See the [repo README](../../README.md#installing), or copy the `UseItOrLoseIt` folder into:
 
 - macOS: `/Applications/World of Warcraft/_retail_/Interface/AddOns/`
 - Windows: `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\`
