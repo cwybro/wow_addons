@@ -1,5 +1,5 @@
--- UseItOrLoseIt: track warbound items that are easy to forget until the
--- season or expansion they belong to is over.
+-- UseItOrLoseIt: track warbound and season items that are easy to forget until
+-- the season or expansion they belong to is over.
 
 local ADDON_NAME = ...
 local PREFIX = "|cff33ccffUse It or Lose It|r: "
@@ -10,7 +10,9 @@ local PREFIX = "|cff33ccffUse It or Lose It|r: "
 local SEASON_PATTERNS = {
     "used during ([^%.]-Season %d+)",
     "end of ([^%.]-Season %d+)",
+    "^(%a[^%.]- Season %d+)$", -- a line of its own, under the item's name
 }
+local PER_USE_PATTERN = "Consume (%d+) " -- "Consume 10 Ascendant Venomstones to..."
 local EXCHANGE_PATTERN = "[Ee]xchanged? "
 
 local LINE_BINDING = Enum.TooltipDataLineType.ItemBinding
@@ -21,11 +23,16 @@ local WARBOUND = {
     [Binding.BindToAccount] = true,
     [Binding.BindToBnetAccount] = true,
 }
+local SOULBOUND = {
+    [Binding.Soulbound] = true,
+    [Binding.BindOnPickup] = true,
+}
 
 local LAST_BAG = Enum.BagIndex.ReagentBag
 local WARBAND = "Warband Bank"
 local MAX_SCAN_RETRIES = 5
 local MAX_REMINDER_LINES = 6
+local SOULBOUND_REMINDER_INTERVAL = 7 * 24 * 60 * 60 -- one week, in seconds
 
 local db                    -- UseItOrLoseItDB
 local me                    -- this character's entry in db.chars
@@ -46,8 +53,8 @@ local function CurrentSeason()
     return GetCurrentArenaSeason and GetCurrentArenaSeason() or 0
 end
 
--- Updates db.items for a warbound item. Returns whether the item is warbound,
--- or nil if the client hasn't loaded the item yet. On the last try, missing
+-- Updates db.items for a warbound item or a soulbound season item. Returns
+-- whether the item is one of those, or nil if the client hasn't loaded the item yet. On the last try, missing
 -- "Use:" text is tolerated so the item is at least counted.
 local function Inspect(bag, slot, info, lastTry)
     local itemID = info.itemID
@@ -65,18 +72,22 @@ local function Inspect(bag, slot, info, lastTry)
     local data = C_TooltipInfo.GetBagItem(bag, slot)
     if not data or not data.lines then return nil end
 
-    local warbound, season, note = false, nil, nil
+    local warbound, soulbound, season, note, perUse = false, false, nil, nil, nil
     for _, line in ipairs(data.lines) do
-        if line.type == LINE_BINDING and WARBOUND[line.bonding] then warbound = true end
+        if line.type == LINE_BINDING then
+            warbound = warbound or WARBOUND[line.bonding] or false
+            soulbound = soulbound or SOULBOUND[line.bonding] or false
+        end
         local text = (line.leftText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s+", " ")
         for _, pattern in ipairs(SEASON_PATTERNS) do
             season = season or text:match(pattern)
         end
+        perUse = perUse or tonumber(text:match(PER_USE_PATTERN))
         if not note and text:find(EXCHANGE_PATTERN) then
             note = text:gsub('^[%s"]+', ""):gsub('[%s"]+$', "")
         end
     end
-    if not warbound then return false end
+    if not warbound and not (soulbound and season) then return false end
 
     local name, _, quality, _, _, _, _, _, _, icon, _, _, _, _, expansion = C_Item.GetItemInfo(itemID)
     local item = db.items[itemID] or {}
@@ -85,13 +96,15 @@ local function Inspect(bag, slot, info, lastTry)
     -- doesn't erase one we already know, unless the item itself changed
     -- (unused medals turn into "Cracked" ones once their season ends).
     if item.name and name and item.name ~= name then
-        item.season, item.seasonID, item.note = nil, nil, nil
+        item.season, item.seasonID, item.note, item.perUse = nil, nil, nil, nil
     end
     item.name = name or item.name or info.itemName or ("item:" .. itemID)
     item.quality = quality or item.quality or 1
     item.icon = icon or item.icon or info.iconFileID
     item.expansion = expansion or item.expansion
     item.note = note or item.note
+    item.perUse = perUse or item.perUse
+    item.soulbound = not warbound
     item.season = season or item.season
     if item.season and not item.seasonID and CurrentSeason() > 0 then
         item.seasonID = CurrentSeason()
@@ -105,24 +118,32 @@ local function IsSeasonOver(item)
     return item.seasonID ~= nil and now > 0 and now ~= item.seasonID
 end
 
--- "season", "token", "pinned", "other" or "ignored"
+-- "season", "soulbound", "token", "pinned", "other" or "ignored"
 local function Category(itemID)
     local override, item = db.overrides[itemID], db.items[itemID]
     if override == "ignore" then return "ignored" end
+    if item.soulbound then return "soulbound" end
     if item.season then return "season" end
     if item.note then return "token" end
     if override == "pin" then return "pinned" end
     return "other"
 end
 
--- Worth a chat reminder: a live season item, a token from the current
--- expansion, or anything pinned by hand.
+-- Worth a chat reminder at every login: a live warbound season item, a token
+-- from the current expansion, or anything pinned by hand.
 local function IsUrgent(itemID)
-    local item, category = db.items[itemID], Category(itemID)
-    if category == "ignored" then return false end
-    if db.overrides[itemID] == "pin" then return true end
+    local item, category, override = db.items[itemID], Category(itemID), db.overrides[itemID]
+    if category == "ignored" or override == "mute" then return false end
+    if override == "pin" then return true end
     if category == "season" then return not IsSeasonOver(item) end
     return category == "token" and item.expansion == GetServerExpansionLevel()
+end
+
+-- Soulbound season items are often saved up on purpose, so they get a quieter
+-- reminder, and only once a character has enough of them to use.
+local function IsSoulboundReady(itemID, entry)
+    return Category(itemID) == "soulbound" and db.overrides[itemID] == nil
+        and entry.uses > 0 and not IsSeasonOver(db.items[itemID])
 end
 
 ----------------------------------------------------------------------
@@ -217,14 +238,16 @@ local function CharLabel(key)
     return color and color:WrapTextInColorCode(name) or name
 end
 
--- Returns {itemID = {total = n, holders = {{label, count}, ...}}}, listing the
--- current character first, then the warband bank, then everyone else.
+-- Returns {itemID = {total = n, uses = n, holders = {{label, count}, ...}}},
+-- listing the current character first, then the warband bank, then everyone
+-- else. "uses" is how many times the item can be used with what's on hand;
+-- soulbound items can't be pooled, so each character counts separately.
 local function Collect()
     local found = {}
     local function Add(counts, label)
         for itemID, count in pairs(counts or {}) do
             if db.items[itemID] then
-                local entry = found[itemID] or { total = 0, holders = {} }
+                local entry = found[itemID] or { total = 0, uses = 0, holders = {} }
                 found[itemID] = entry
                 entry.total = entry.total + count
                 entry.holders[#entry.holders + 1] = { label = label, count = count }
@@ -232,8 +255,16 @@ local function Collect()
         end
     end
     local function AddChar(key)
-        Add(db.chars[key].bags, CharLabel(key))
-        Add(db.chars[key].bank, CharLabel(key) .. " (bank)")
+        local bags, bank = db.chars[key].bags or {}, db.chars[key].bank or {}
+        Add(bags, CharLabel(key))
+        Add(bank, CharLabel(key) .. " (bank)")
+        for itemID, entry in pairs(found) do
+            local item = db.items[itemID]
+            if item.soulbound then
+                local count = (bags[itemID] or 0) + (bank[itemID] or 0)
+                entry.uses = entry.uses + math.floor(count / (item.perUse or 1))
+            end
+        end
     end
 
     AddChar(myKey)
@@ -244,6 +275,10 @@ local function Collect()
     end
     table.sort(others)
     for _, key in ipairs(others) do AddChar(key) end
+    for itemID, entry in pairs(found) do
+        local item = db.items[itemID]
+        if not item.soulbound then entry.uses = math.floor(entry.total / (item.perUse or 1)) end
+    end
     return found
 end
 
@@ -259,6 +294,14 @@ local function ItemName(itemID)
     local item = db.items[itemID]
     local color = ITEM_QUALITY_COLORS[item.quality]
     return (color and color.hex or "|cffffffff") .. item.name .. "|r"
+end
+
+-- "2 uses ready" or "needs 10", for items consumed several at a time.
+local function UsesText(itemID, entry)
+    local perUse = db.items[itemID].perUse or 1
+    if perUse == 1 then return nil end
+    if entry.uses == 0 then return "needs " .. perUse end
+    return ("%d use%s ready"):format(entry.uses, entry.uses == 1 and "" or "s")
 end
 
 local function TagText(itemID)
@@ -300,9 +343,9 @@ end
 
 local function DescribeHoldings(found)
     return function(itemID)
-        local tag = TagText(itemID)
-        return ("%s%s: %s"):format(ItemName(itemID), tag ~= "" and (" - " .. tag) or "",
-            HoldersText(found[itemID]))
+        local tag, uses = TagText(itemID), UsesText(itemID, found[itemID])
+        return ("%s%s: %s%s"):format(ItemName(itemID), tag ~= "" and (" - " .. tag) or "",
+            HoldersText(found[itemID]), uses and (" (" .. uses .. ")") or "")
     end
 end
 
@@ -310,9 +353,17 @@ local function RemindAtLogin()
     if not db.remind then return end
     local found = Collect()
     local ids = SortedIDs(found, IsUrgent)
-    if #ids == 0 then return end
-    Print("don't forget these:")
-    PrintItems(ids, DescribeHoldings(found))
+    if #ids > 0 then
+        Print("don't forget these:")
+        PrintItems(ids, DescribeHoldings(found))
+    end
+
+    if time() - (db.soulboundRemindedAt or 0) < SOULBOUND_REMINDER_INTERVAL then return end
+    local ready = SortedIDs(found, function(itemID) return IsSoulboundReady(itemID, found[itemID]) end)
+    if #ready == 0 then return end
+    db.soulboundRemindedAt = time()
+    Print("soulbound season items ready to use (weekly reminder, shift-click one in /uiol to mute it):")
+    PrintItems(ready, DescribeHoldings(found))
 end
 
 -- At a bank, point out what this character could hand to the others.
@@ -320,7 +371,9 @@ RemindAtBank = function()
     if not db.remind or bankReminderShown then return end
     if not C_Bank.CanViewBank(Enum.BankType.Account) then return end
     bankReminderShown = true
-    local ids = SortedIDs(me.bags or {}, IsUrgent)
+    local ids = SortedIDs(me.bags or {}, function(itemID)
+        return not db.items[itemID].soulbound and IsUrgent(itemID)
+    end)
     if #ids == 0 then return end
     Print("you're carrying these. Put them in the Warband Bank if another character needs them:")
     PrintItems(ids, function(itemID)
@@ -335,6 +388,7 @@ end
 local WIDTH, ROW_HEIGHT, HEADER_HEIGHT = 480, 38, 24
 local SECTIONS = {
     { key = "season",  title = "Use before the season ends" },
+    { key = "soulbound", title = "Soulbound season items" },
     { key = "token",   title = "Exchange at a vendor" },
     { key = "pinned",  title = "Pinned" },
     { key = "other",   title = "Other warbound items", extra = true },
@@ -349,6 +403,8 @@ end
 local function Row_OnClick(self, button)
     if button == "RightButton" then
         ToggleOverride(self.itemID, "ignore")
+    elseif IsShiftKeyDown() then
+        ToggleOverride(self.itemID, "mute")
     else
         ToggleOverride(self.itemID, "pin")
     end
@@ -363,7 +419,8 @@ local function Row_OnEnter(self)
         GameTooltip:AddDoubleLine(holder.label, holder.count, 1, 1, 1, 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(override == "pin" and "Left-click to unpin" or "Left-click to pin (always remind me)", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(override == "pin" and "Left-click to unpin" or "Left-click to pin (remind me at every login)", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(override == "mute" and "Shift-click to unmute" or "Shift-click to mute (keep listed, no reminders)", 0.6, 0.6, 0.6)
     GameTooltip:AddLine(override == "ignore" and "Right-click to stop ignoring" or "Right-click to ignore", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
@@ -414,7 +471,7 @@ end
 
 local function CreateUI()
     local f = CreateFrame("Frame", "UseItOrLoseItFrame", UIParent, "BackdropTemplate")
-    f:SetSize(WIDTH, 420)
+    f:SetSize(WIDTH, 450)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetBackdrop({
@@ -439,8 +496,14 @@ local function CreateUI()
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -6, -6)
 
+    f.search = CreateFrame("EditBox", nil, f, "SearchBoxTemplate")
+    f.search:SetSize(WIDTH - 72, 20)
+    f.search:SetPoint("TOPLEFT", 30, -46)
+    f.search:SetAutoFocus(false)
+    f.search:HookScript("OnTextChanged", function() UpdateUI() end)
+
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 20, -46)
+    scroll:SetPoint("TOPLEFT", 20, -74)
     scroll:SetPoint("BOTTOMRIGHT", -38, 68)
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(WIDTH - 60, 1)
@@ -450,7 +513,6 @@ local function CreateUI()
     f.empty:SetPoint("TOPLEFT", 8, -12)
     f.empty:SetWidth(WIDTH - 80)
     f.empty:SetJustifyH("LEFT")
-    f.empty:SetText("Nothing found yet. Log in to each character once, and open a bank to include it.")
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.status:SetPoint("BOTTOMLEFT", 24, 48)
@@ -465,14 +527,28 @@ local function CreateUI()
     return f
 end
 
+-- Matches the item's name, its season or expansion, or who has it.
+local function MatchesSearch(itemID, entry, search)
+    local text = table.concat({ ItemName(itemID), TagText(itemID), HoldersText(entry) }, "\n")
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
+    return text:find(search, 1, true) ~= nil
+end
+
+local OVERRIDE_LABELS = { pin = " |cffffd100(pinned)|r", mute = " |cff999999(muted)|r" }
+
 UpdateUI = function()
     if not UI or not UI:IsShown() or not me then return end
     local found = Collect()
     local y, rowCount, headerCount = 0, 0, 0
+    local search = strtrim(UI.search:GetText() or ""):lower()
 
     for _, section in ipairs(SECTIONS) do
-        local ids = (section.extra and not db.showAll) and {}
-            or SortedIDs(found, function(itemID) return Category(itemID) == section.key end)
+        -- A search looks through the hidden sections too.
+        local ids = (section.extra and not db.showAll and search == "") and {}
+            or SortedIDs(found, function(itemID)
+                return Category(itemID) == section.key
+                    and (search == "" or MatchesSearch(itemID, found[itemID], search))
+            end)
         if #ids > 0 then
             headerCount = headerCount + 1
             local header = UI.headers[headerCount]
@@ -491,8 +567,10 @@ UpdateUI = function()
             UI.rows[rowCount] = row
             row.itemID, row.entry = itemID, found[itemID]
             row.icon:SetTexture(db.items[itemID].icon)
-            row.name:SetText(("%s x%d%s"):format(ItemName(itemID), row.entry.total,
-                db.overrides[itemID] == "pin" and " |cffffd100(pinned)|r" or ""))
+            local uses = UsesText(itemID, row.entry)
+            row.name:SetText(("%s x%d%s%s"):format(ItemName(itemID), row.entry.total,
+                uses and ((row.entry.uses > 0 and " |cff00ff00" or " |cff999999") .. uses .. "|r") or "",
+                OVERRIDE_LABELS[db.overrides[itemID]] or ""))
             row.tag:SetText(TagText(itemID))
             row.holders:SetText(HoldersText(row.entry))
             row:SetPoint("TOPLEFT", 0, -y)
@@ -504,6 +582,8 @@ UpdateUI = function()
     for i = headerCount + 1, #UI.headers do UI.headers[i]:Hide() end
     UI.content:SetHeight(math.max(y, 1))
     UI.empty:SetShown(rowCount == 0)
+    UI.empty:SetText(search ~= "" and "No tracked items match your search."
+        or "Nothing found yet. Log in to each character once, and open a bank to include it.")
 
     local chars = 0
     for _ in pairs(db.chars) do chars = chars + 1 end
@@ -551,7 +631,9 @@ local function MinimapButton_OnEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine("Use It or Lose It")
     local found = Collect()
-    local ids = SortedIDs(found, IsUrgent)
+    local ids = SortedIDs(found, function(itemID)
+        return IsUrgent(itemID) or IsSoulboundReady(itemID, found[itemID])
+    end)
     for i = 1, math.min(#ids, MAX_REMINDER_LINES) do
         GameTooltip:AddDoubleLine(ItemName(ids[i]), "x" .. found[ids[i]].total, 1, 1, 1, 1, 1, 1)
     end
@@ -635,6 +717,11 @@ SlashCmdList.USEITORLOSEIT = function(msg)
     cmd = cmd:lower()
     if cmd == "" or cmd == "show" then
         ToggleUI()
+    elseif cmd == "find" and rest ~= "" then
+        UI = UI or CreateUI()
+        UI:Show()
+        UI.search:SetText(rest)
+        UpdateUI()
     elseif cmd == "list" then
         local found = Collect()
         local ids = SortedIDs(found, function(itemID)
@@ -660,7 +747,7 @@ SlashCmdList.USEITORLOSEIT = function(msg)
     elseif cmd == "forget" and rest ~= "" then
         Forget(rest)
     else
-        Print("commands: /uiol [show | list | remind | minimap | chars | forget Name-Realm]")
+        Print("commands: /uiol [show | find text | list | remind | minimap | chars | forget Name-Realm]")
     end
 end
 
@@ -683,7 +770,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         db = UseItOrLoseItDB
         db.items = db.items or {}         -- [itemID] = name, icon, season, ...
         db.chars = db.chars or {}         -- ["Name-Realm"] = { bags = {}, bank = {} }
-        db.overrides = db.overrides or {} -- [itemID] = "pin" or "ignore"
+        db.overrides = db.overrides or {} -- [itemID] = "pin", "mute" or "ignore"
         if db.remind == nil then db.remind = true end
         db.minimapAngle = db.minimapAngle or 200 -- degrees, counterclockwise from the right
     elseif event == "PLAYER_ENTERING_WORLD" then
