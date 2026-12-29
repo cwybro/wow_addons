@@ -1,0 +1,10 @@
+## Interface: 120100, 120105, 120107
+## Title: Use It or Lose It
+## Notes: Finds season-limited and exchangeable warbound items across your characters before they go to waste.
+## Author: you
+## Version: 1.0.0
+## SavedVariables: UseItOrLoseItDB
+## IconTexture: Interface\Icons\INV_Misc_PocketWatch_01
+## AddonCompartmentFunc: UseItOrLoseIt_OnAddonCompartmentClick
+
+UseItOrLoseIt.lua
