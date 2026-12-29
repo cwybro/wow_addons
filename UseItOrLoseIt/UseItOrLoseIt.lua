@@ -112,16 +112,39 @@ local function Inspect(bag, slot, info, lastTry)
     return true
 end
 
--- True once the PvP season has moved on since the item was first seen.
+-- "Midnight Season 2", built the way Blizzard's Mythic+ window titles itself,
+-- or nil if the game doesn't report a season.
+local function CurrentSeasonName()
+    local number = C_MythicPlus.GetCurrentUIDisplaySeason()
+    local expansion = _G["EXPANSION_NAME" .. GetExpansionLevel()]
+    return number and expansion and ("%s Season %d"):format(expansion, number)
+end
+
 local function IsSeasonOver(item)
+    if not item.season then return false end
+    local current = CurrentSeasonName()
+    if current then return item.season:sub(-#current) ~= current end
+    -- Otherwise, see if the PvP season moved on since the item was first seen.
     local now = CurrentSeason()
     return item.seasonID ~= nil and now > 0 and now ~= item.seasonID
 end
 
--- "season", "soulbound", "token", "pinned", "other" or "ignored"
+-- The window's filter buttons.
+local FILTERS = {
+    { key = "all", label = "All", matches = function() return true end },
+    { key = "expansion", label = "Current expansion", matches = function(item)
+        return item.expansion == GetExpansionLevel()
+    end },
+    { key = "season", label = "Current season", matches = function(item)
+        return item.season ~= nil and not IsSeasonOver(item)
+    end },
+}
+
+-- "season", "soulbound", "token", "pinned", "past", "other" or "ignored"
 local function Category(itemID)
     local override, item = db.overrides[itemID], db.items[itemID]
     if override == "ignore" then return "ignored" end
+    if IsSeasonOver(item) then return override == "pin" and "pinned" or "past" end
     if item.soulbound then return "soulbound" end
     if item.season then return "season" end
     if item.note then return "token" end
@@ -135,15 +158,15 @@ local function IsUrgent(itemID)
     local item, category, override = db.items[itemID], Category(itemID), db.overrides[itemID]
     if category == "ignored" or override == "mute" then return false end
     if override == "pin" then return true end
-    if category == "season" then return not IsSeasonOver(item) end
-    return category == "token" and item.expansion == GetServerExpansionLevel()
+    return category == "season"
+        or (category == "token" and item.expansion == GetExpansionLevel())
 end
 
 -- Soulbound season items are often saved up on purpose, so they get a quieter
 -- reminder, and only once a character has enough of them to use.
 local function IsSoulboundReady(itemID, entry)
     return Category(itemID) == "soulbound" and db.overrides[itemID] == nil
-        and entry.uses > 0 and not IsSeasonOver(db.items[itemID])
+        and entry.uses > 0
 end
 
 ----------------------------------------------------------------------
@@ -307,19 +330,30 @@ end
 local function TagText(itemID)
     local item = db.items[itemID]
     if item.season then
-        if IsSeasonOver(item) then return "|cffff4040" .. item.season .. " (season over?)|r" end
+        if IsSeasonOver(item) then return "|cffff4040" .. item.season .. " (season over)|r" end
         return "|cffff8000" .. item.season .. "|r"
     end
     local expansion = item.expansion and _G["EXPANSION_NAME" .. item.expansion]
     return expansion and ("|cff999999" .. expansion .. "|r") or ""
 end
 
-local function SortedIDs(found, include)
+-- Lists pins first, then items with a season deadline, then everything else.
+local function UrgencyRank(itemID)
+    if db.overrides[itemID] == "pin" then return 1 end
+    return db.items[itemID].season and 2 or 3
+end
+
+-- Sorted by name, or by urgency and then name.
+local function SortedIDs(found, include, byUrgency)
     local ids = {}
     for itemID in pairs(found) do
         if include(itemID) then ids[#ids + 1] = itemID end
     end
     table.sort(ids, function(a, b)
+        if byUrgency then
+            local rankA, rankB = UrgencyRank(a), UrgencyRank(b)
+            if rankA ~= rankB then return rankA < rankB end
+        end
         local nameA, nameB = db.items[a].name, db.items[b].name
         if nameA ~= nameB then return nameA < nameB end
         return a < b
@@ -352,7 +386,7 @@ end
 local function RemindAtLogin()
     if not db.remind then return end
     local found = Collect()
-    local ids = SortedIDs(found, IsUrgent)
+    local ids = SortedIDs(found, IsUrgent, true)
     if #ids > 0 then
         Print("don't forget these:")
         PrintItems(ids, DescribeHoldings(found))
@@ -373,7 +407,7 @@ RemindAtBank = function()
     bankReminderShown = true
     local ids = SortedIDs(me.bags or {}, function(itemID)
         return not db.items[itemID].soulbound and IsUrgent(itemID)
-    end)
+    end, true)
     if #ids == 0 then return end
     Print("you're carrying these. Put them in the Warband Bank if another character needs them:")
     PrintItems(ids, function(itemID)
@@ -391,6 +425,7 @@ local SECTIONS = {
     { key = "soulbound", title = "Soulbound season items" },
     { key = "token",   title = "Exchange at a vendor" },
     { key = "pinned",  title = "Pinned" },
+    { key = "past",    title = "Left over from past seasons", extra = true },
     { key = "other",   title = "Other warbound items", extra = true },
     { key = "ignored", title = "Ignored", extra = true },
 }
@@ -471,7 +506,7 @@ end
 
 local function CreateUI()
     local f = CreateFrame("Frame", "UseItOrLoseItFrame", UIParent, "BackdropTemplate")
-    f:SetSize(WIDTH, 450)
+    f:SetSize(WIDTH, 480)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetBackdrop({
@@ -502,8 +537,21 @@ local function CreateUI()
     f.search:SetAutoFocus(false)
     f.search:HookScript("OnTextChanged", function() UpdateUI() end)
 
+    f.filters = {}
+    for i, filter in ipairs(FILTERS) do
+        local button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        button:SetSize(134, 22)
+        button:SetPoint("TOPLEFT", 24 + (i - 1) * 140, -72)
+        button:SetText(filter.label)
+        button:SetScript("OnClick", function()
+            db.filter = filter.key
+            UpdateUI()
+        end)
+        f.filters[i] = button
+    end
+
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 20, -74)
+    scroll:SetPoint("TOPLEFT", 20, -102)
     scroll:SetPoint("BOTTOMRIGHT", -38, 68)
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(WIDTH - 60, 1)
@@ -517,10 +565,10 @@ local function CreateUI()
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.status:SetPoint("BOTTOMLEFT", 24, 48)
 
-    f.showAll = MakeCheck(f, "Show other and ignored items", "showAll")
+    f.showAll = MakeCheck(f, "Show other, past and ignored items", "showAll")
     f.showAll:SetPoint("BOTTOMLEFT", 20, 18)
     f.remind = MakeCheck(f, "Remind me at login and at the bank", "remind")
-    f.remind:SetPoint("BOTTOMLEFT", 220, 18)
+    f.remind:SetPoint("BOTTOMLEFT", 240, 18)
 
     f.rows, f.headers = {}, {}
     f:SetScript("OnShow", function() UpdateUI() end)
@@ -541,12 +589,21 @@ UpdateUI = function()
     local found = Collect()
     local y, rowCount, headerCount = 0, 0, 0
     local search = strtrim(UI.search:GetText() or ""):lower()
+    local filter = FILTERS[1]
+    for i, candidate in ipairs(FILTERS) do
+        if candidate.key == db.filter then
+            filter = candidate
+            UI.filters[i]:LockHighlight()
+        else
+            UI.filters[i]:UnlockHighlight()
+        end
+    end
 
     for _, section in ipairs(SECTIONS) do
         -- A search looks through the hidden sections too.
         local ids = (section.extra and not db.showAll and search == "") and {}
             or SortedIDs(found, function(itemID)
-                return Category(itemID) == section.key
+                return Category(itemID) == section.key and filter.matches(db.items[itemID])
                     and (search == "" or MatchesSearch(itemID, found[itemID], search))
             end)
         if #ids > 0 then
@@ -582,7 +639,8 @@ UpdateUI = function()
     for i = headerCount + 1, #UI.headers do UI.headers[i]:Hide() end
     UI.content:SetHeight(math.max(y, 1))
     UI.empty:SetShown(rowCount == 0)
-    UI.empty:SetText(search ~= "" and "No tracked items match your search."
+    UI.empty:SetText((search ~= "" or filter.key ~= "all")
+        and "No tracked items match. Try another search, or the All filter."
         or "Nothing found yet. Log in to each character once, and open a bank to include it.")
 
     local chars = 0
@@ -633,7 +691,7 @@ local function MinimapButton_OnEnter(self)
     local found = Collect()
     local ids = SortedIDs(found, function(itemID)
         return IsUrgent(itemID) or IsSoulboundReady(itemID, found[itemID])
-    end)
+    end, true)
     for i = 1, math.min(#ids, MAX_REMINDER_LINES) do
         GameTooltip:AddDoubleLine(ItemName(ids[i]), "x" .. found[ids[i]].total, 1, 1, 1, 1, 1, 1)
     end
@@ -726,7 +784,7 @@ SlashCmdList.USEITORLOSEIT = function(msg)
         local found = Collect()
         local ids = SortedIDs(found, function(itemID)
             local category = Category(itemID)
-            return category ~= "other" and category ~= "ignored"
+            return category ~= "other" and category ~= "past" and category ~= "ignored"
         end)
         Print(#ids > 0 and "tracked items:" or "nothing found yet.")
         local describe = DescribeHoldings(found)
@@ -772,6 +830,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         db.chars = db.chars or {}         -- ["Name-Realm"] = { bags = {}, bank = {} }
         db.overrides = db.overrides or {} -- [itemID] = "pin", "mute" or "ignore"
         if db.remind == nil then db.remind = true end
+        db.filter = db.filter or "all"
         db.minimapAngle = db.minimapAngle or 200 -- degrees, counterclockwise from the right
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not me then
