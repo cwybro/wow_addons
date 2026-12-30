@@ -26,6 +26,10 @@ Finds season-limited and exchangeable items (Medal of Conquest, Finery Funds, As
 
 <a href="addons/UseItOrLoseIt/"><img src="docs/useitorloseit.svg" alt="UseItOrLoseIt" width="620"></a>
 
+## [ClimbRate](addons/ClimbRate/)
+
+Compares your Solo Shuffle and Battleground Blitz season across characters and specs: rating, win rate, rating per match and distance to the next rank. `/climb`
+
 > Images are mockups drawn to match each addon's layout, not in-game screenshots.
 
 ## Installing
@@ -38,7 +42,7 @@ Copy (or symlink) the addon folders you want into your AddOns folder:
 Symlinking keeps the game in sync with this repo, so edits are live after `/reload` (macOS, from the repo root):
 
 ```bash
-for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt; do ln -s "$PWD/addons/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
+for a in XPTracker ColorSequence SoundProfiles UseItOrLoseIt ClimbRate; do ln -s "$PWD/addons/$a" "/Applications/World of Warcraft/_retail_/Interface/AddOns/$a"; done
 ```
 
 If Git then shows addon files as modified when you haven't edited them, it's probably file permissions changing. To ignore that in your clone, run `git config core.fileMode false`.

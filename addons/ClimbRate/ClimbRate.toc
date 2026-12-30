@@ -1,0 +1,10 @@
+## Interface: 120100, 120105, 120107
+## Title: Climb Rate
+## Notes: Compares your Solo Shuffle and Battleground Blitz progress across characters and specs.
+## Author: you
+## Version: 1.0.0
+## SavedVariables: ClimbRateDB
+## IconTexture: Interface\Icons\INV_BannerPVP_02
+## AddonCompartmentFunc: ClimbRate_OnAddonCompartmentClick
+
+ClimbRate.lua
