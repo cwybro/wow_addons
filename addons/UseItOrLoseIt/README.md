@@ -29,7 +29,7 @@ The **All**, **Current expansion** and **Current season** buttons narrow the lis
 
 The search box matches item names, seasons and character names, including in the hidden sections. It searches within the selected filter.
 
-Reminders appear in chat, listing pinned items first, then items with a season deadline, then exchange tokens. The minimap button's tooltip uses the same order.
+Reminders appear in chat, listing pinned items first, then items with a season deadline, then exchange tokens. The minimap button's tooltip uses the same order. At login, each item gets one line: the total across your characters, and how many the one you're playing has or, if none, who does. `/uiol list` prints the full breakdown.
 - **At login:** current season items, exchange tokens from the current expansion, and pinned items, on any character.
 - **Once a week:** soulbound season items, on any character that has enough to use.
 - **At the bank:** the same kinds of items as at login that this character is carrying, once per session.
