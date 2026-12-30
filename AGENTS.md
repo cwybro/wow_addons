@@ -4,13 +4,13 @@ For coding agents, and anyone else changing this repo. Each folder in `addons/` 
 
 ## Before you call a change done
 
-1. `luacheck .` reports no warnings.
-2. `lua tests/run.lua` passes, with tests for what you changed.
+1. `tools/check.sh` passes. It runs luacheck, which must report no warnings, and the unit tests.
+2. You've added tests for what you changed.
 3. You've considered what the change costs while someone is playing (see [Performance](#performance)).
 4. The addon's `README.md` matches its behavior.
 5. You've said what was only simulated and what still needs checking in the game. Never report something as working in game unless someone saw it there.
 
-GitHub runs 1 and 2 on every pull request. To run them yourself on macOS: `brew install lua luarocks && luarocks install luacheck`.
+GitHub runs the same script on every pull request. The first run downloads and builds fixed versions of Lua 5.1 and luacheck into `.tools/`, so it needs `curl` and a C compiler (on macOS: `xcode-select --install`). To change a version, update its URL and checksum in the script and delete `.tools/`.
 
 ## Style
 
