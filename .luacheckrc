@@ -1,5 +1,5 @@
 -- https://luacheck.readthedocs.io/en/stable/config.html
--- Run from the repo root: luacheck .
+-- Run with tools/check.sh
 
 std = "lua51" -- the version WoW uses
 max_line_length = 140

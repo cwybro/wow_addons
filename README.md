@@ -51,4 +51,4 @@ Copy the folders inside `addons/`, not `addons/` itself.
 
 ## Developing
 
-[AGENTS.md](AGENTS.md) covers style, tests, linting and performance, for people as well as coding agents. GitHub runs `luacheck .` and `lua tests/run.lua` on every pull request.
+[AGENTS.md](AGENTS.md) covers style, tests, linting and performance, for people as well as coding agents. Run `tools/check.sh` to lint and test; GitHub runs it on every pull request.
