@@ -383,13 +383,27 @@ local function DescribeHoldings(found)
     end
 end
 
+-- Kept to one chat line per item; the window has the full breakdown.
+local function SummarizeHoldings(found)
+    return function(itemID)
+        local entry = found[itemID]
+        local mine = ((me.bags or {})[itemID] or 0) + ((me.bank or {})[itemID] or 0)
+        local where = mine > 0 and ("you have %d"):format(mine) or entry.holders[1].label
+        if mine == 0 and #entry.holders > 1 then
+            where = ("%s and %d more"):format(where, #entry.holders - 1)
+        end
+        local uses = UsesText(itemID, entry)
+        return ("%s x%d%s - %s"):format(ItemName(itemID), entry.total, uses and (" (" .. uses .. ")") or "", where)
+    end
+end
+
 local function RemindAtLogin()
     if not db.remind then return end
     local found = Collect()
     local ids = SortedIDs(found, IsUrgent, true)
     if #ids > 0 then
-        Print("don't forget these:")
-        PrintItems(ids, DescribeHoldings(found))
+        Print("don't forget these (details: /uiol):")
+        PrintItems(ids, SummarizeHoldings(found))
     end
 
     if time() - (db.soulboundRemindedAt or 0) < SOULBOUND_REMINDER_INTERVAL then return end
@@ -397,7 +411,7 @@ local function RemindAtLogin()
     if #ready == 0 then return end
     db.soulboundRemindedAt = time()
     Print("soulbound season items ready to use (weekly reminder, shift-click one in /uiol to mute it):")
-    PrintItems(ready, DescribeHoldings(found))
+    PrintItems(ready, SummarizeHoldings(found))
 end
 
 -- At a bank, point out what this character could hand to the others.
