@@ -16,7 +16,7 @@ T.widget = function()
     return widget
 end
 
-local SHUFFLE, BLITZ = 7, 9
+local SHUFFLE, BLITZ, ARENA_2V2, ARENA_3V3 = 7, 9, 1, 2
 local RESTORATION, BALANCE = 105, 102
 local SPECS = {
     { id = RESTORATION, name = "Restoration", role = "HEALER" },
@@ -106,7 +106,7 @@ C_PvP = {
     end,
     IsRatedSoloShuffle = function() return game.match == SHUFFLE end,
     IsRatedSoloRBG = function() return game.match == BLITZ end,
-    -- Hidden until the match is over.
+    -- Hidden until the match is over. Always 0 in 2v2 and 3v3.
     GetScoreInfoByPlayerGuid = function() return game.match and { postmatchMMR = game.mmr } end,
 }
 
@@ -159,8 +159,10 @@ local function Wait(seconds)
 end
 
 -- The server's numbers for the current character, spec, season and bracket.
+-- 2v2 and 3v3 have one rating for every spec.
 local function OnServer(bracket)
-    local key = table.concat({ game.character, game.spec, game.season, bracket }, "/")
+    local spec = (bracket == ARENA_2V2 or bracket == ARENA_3V3) and "any" or game.spec
+    local key = table.concat({ game.character, spec, game.season, bracket }, "/")
     game.server[key] = game.server[key] or { rating = 0, best = 0, games = 0, wins = 0, rounds = 0, roundsWon = 0 }
     return game.server[key]
 end
@@ -174,7 +176,7 @@ end
 RequestRatedInfo = function()
     C_Timer.After(0.2, function()
         if not game.serverIsLate then
-            for _, bracket in ipairs({ SHUFFLE, BLITZ }) do
+            for _, bracket in ipairs({ SHUFFLE, BLITZ, ARENA_2V2, ARENA_3V3 }) do
                 local copy = {}
                 for field, value in pairs(OnServer(bracket)) do copy[field] = value end
                 game.cache[bracket] = copy
@@ -203,7 +205,7 @@ local function SwitchSpec(index)
     Fire("PLAYER_SPECIALIZATION_CHANGED", "player")
 end
 
--- Plays one match. `won` is rounds for a shuffle, or whether a Blitz was won.
+-- Plays one match. `won` is rounds for a shuffle, or whether any other match was won.
 local function Play(bracket, ratingChange, won)
     game.match, game.mmr = bracket, SECRET
     Wait(600)
@@ -217,7 +219,7 @@ local function Play(bracket, ratingChange, won)
         stats.wins = stats.wins + 1
     end
     Fire("PVP_MATCH_COMPLETE", 0, 600) -- the scoreboard is still hidden at this moment
-    game.mmr = stats.rating + 100
+    game.mmr = (bracket == SHUFFLE or bracket == BLITZ) and stats.rating + 100 or 0
     Wait(10)
     game.match = nil
     EnterWorld()
@@ -391,6 +393,74 @@ test("needs a lower match count confirmed before believing it", function()
     Fire("PVP_RATED_STATS_UPDATE")
     equal(Record(RESTORATION, BLITZ).games, 3)
     equal(#Record(RESTORATION, BLITZ).points, 3)
+end)
+
+----------------------------------------------------------------------
+-- 2v2 and 3v3
+----------------------------------------------------------------------
+
+test("records 2v2 and 3v3 matches", function()
+    Login("Alt")
+    PlayMany(2, ARENA_2V2, 40, true)
+    Play(ARENA_3V3, 30, false)
+    OpenWindow()
+    equal(Section("Alt"), "2v2 Arena, 3v3 Arena")
+    equal(Section("2v2 Arena"), "Alt")
+    equal(Section("3v3 Arena"), "Alt")
+    equal(Cell(1, "rating"), "80")
+    equal(Cell(1, "games"), "2")
+    equal(Cell(1, "winRate"), "100%")
+    local text = HoverRow(1)
+    contains(text, "Alt\n2v2 Arena, Midnight Season 2")
+    contains(text, "Won 2 of 2 matches")
+    lacks(text, "Matchmaking rating")
+end)
+
+test("lists an arena rating once, whichever specs were played", function()
+    SetServer(ARENA_3V3, { rating = 1500, games = 40, wins = 22 })
+    Login("Alt")
+    SwitchSpec(2)
+    Wait(10)
+    Play(ARENA_3V3, 15, true)
+    SwitchSpec(1)
+    Wait(10)
+    OpenWindow()
+    equal(Section("Alt"), "3v3 Arena")
+    equal(Section("3v3 Arena"), "Alt")
+    equal(Cell(1, "rating"), "1515")
+end)
+
+-- An unchanged arena rating must not look like the old spec's numbers.
+test("reads the new spec straight away when only arenas were played", function()
+    SetServer(ARENA_2V2, { rating = 1500, games = 40, wins = 22 })
+    Login("Alt")
+    SwitchSpec(2)
+    SetServer(BLITZ, { rating = 900, games = 12, wins = 5 })
+    Wait(2.5)
+    equal(Record(BALANCE, BLITZ).rating, 900)
+end)
+
+test("puts arenas after the current spec and before the others", function()
+    SetServer(BLITZ, { rating = 1300, games = 30, wins = 17 })
+    SetServer(ARENA_2V2, { rating = 1500, games = 40, wins = 22 })
+    Login("Alt")
+    SwitchSpec(2)
+    SetServer(BLITZ, { rating = 900, games = 12, wins = 5 })
+    Wait(10)
+    OpenWindow()
+    equal(Section("Alt"), "Balance Blitz, 2v2 Arena, Restoration Blitz")
+end)
+
+test("prints arenas and shows them in the minimap tooltip", function()
+    SetServer(ARENA_2V2, { rating = 1350, games = 40, wins = 22 })
+    Login("Alt")
+    Chat()
+    Slash("list")
+    contains(Chat(), "2v2 Arena: Alt, 1350 (Combatant II, 50 to Challenger I), 40 matches, 55% won")
+    Slash("raw")
+    contains(Chat(), "2v2 Arena: rating 1350, best 1350, matches 40, matches won 22")
+    ClimbRateMinimapButton.scripts.OnEnter(ClimbRateMinimapButton)
+    contains(table.concat(tooltip, "\n"), "2v2 Arena: 1350")
 end)
 
 ----------------------------------------------------------------------

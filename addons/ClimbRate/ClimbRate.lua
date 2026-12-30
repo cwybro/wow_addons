@@ -1,5 +1,5 @@
--- ClimbRate: how each character and spec is doing in Solo Shuffle and
--- Battleground Blitz this season, and how fast its rating is moving.
+-- ClimbRate: how each character and spec is doing in rated PvP this season,
+-- and how fast its rating is moving.
 
 local ADDON_NAME = ...
 local PREFIX = "|cff33ccffClimb Rate|r: "
@@ -9,13 +9,17 @@ local PREFIX = "|cff33ccffClimb Rate|r: "
 -- six rounds, so it needs fewer matches than Blitz to say as much.
 --   window:   how many recent matches the pace covers
 --   minPace:  matches needed before a pace is shown
---   minTries: rounds (shuffle) or matches (Blitz) before a win rate counts
-local SHUFFLE, BLITZ = 7, 9
+--   minTries: rounds (shuffle) or matches (the rest) before a win rate counts
+--   shared:   one rating for the whole character, whatever spec it's in
+local SHUFFLE, BLITZ, ARENA_2V2, ARENA_3V3 = 7, 9, 1, 2
 local BRACKETS = {
     [SHUFFLE] = { title = "Solo Shuffle", short = "Shuffle", window = 10, minPace = 5, minTries = 60, unit = "rounds" },
     [BLITZ] = { title = "Battleground Blitz", short = "Blitz", window = 20, minPace = 10, minTries = 20, unit = "matches" },
+    [ARENA_2V2] = { title = "2v2 Arena", short = "2v2 Arena", window = 20, minPace = 10, minTries = 20, unit = "matches", shared = true },
+    [ARENA_3V3] = { title = "3v3 Arena", short = "3v3 Arena", window = 20, minPace = 10, minTries = 20, unit = "matches", shared = true },
 }
-local BRACKET_ORDER = { SHUFFLE, BLITZ }
+local BRACKET_ORDER = { SHUFFLE, BLITZ, ARENA_2V2, ARENA_3V3 }
+local NO_SPEC = 0           -- saved in place of a spec ID for shared brackets
 
 local MIN_STEPS = 5         -- separate rating changes needed to judge a trend
 local TREND_ERRORS = 2      -- how many standard errors from zero counts as a trend
@@ -90,6 +94,11 @@ end
 ----------------------------------------------------------------------
 -- Saving
 ----------------------------------------------------------------------
+
+-- The spec a bracket's numbers are saved under.
+local function SavedSpec(bracket, spec)
+    return BRACKETS[bracket].shared and NO_SPEC or spec
+end
 
 local function FindRecord(season, key, spec, bracket)
     local data = db.seasons[season]
@@ -180,7 +189,8 @@ local function ReadStats()
         local info = ReadBracket(bracket)
         if info then
             infos[bracket], read[bracket] = info, Signature(info)
-            if lastRead and lastRead.spec ~= spec and info.games > 0 and lastRead[bracket] == read[bracket] then
+            if not BRACKETS[bracket].shared and lastRead and lastRead.spec ~= spec and info.games > 0
+                and lastRead[bracket] == read[bracket] then
                 stale = true
             end
         end
@@ -197,12 +207,13 @@ local function ReadStats()
     local season = CurrentSeason()
     if season == 0 then return end
     db.specs[spec] = { name = name, icon = icon, role = role }
-    for bracket, info in pairs(infos) do SaveBracket(season, spec, bracket, info) end
+    for bracket, info in pairs(infos) do SaveBracket(season, SavedSpec(bracket, spec), bracket, info) end
     UpdateUI()
 end
 
 -- Hidden matchmaking rating, which only the final scoreboard shows. Returns
--- false if it isn't readable yet.
+-- false if it isn't readable yet. Arenas only give a team average, so they're
+-- left out.
 local function SaveMMR(season, spec, bracket)
     local info = C_PvP.GetScoreInfoByPlayerGuid(UnitGUID("player"))
     if not info or (issecretvalue and issecretvalue(info)) then return false end
@@ -226,7 +237,7 @@ end
 -- The numbers
 ----------------------------------------------------------------------
 
--- Wins, tries: rounds for Solo Shuffle, matches for Blitz.
+-- Wins, tries: rounds for Solo Shuffle, matches for the rest.
 local function WinCounts(record, bracket)
     if bracket == SHUFFLE then return record.roundsWon, record.rounds end
     return record.wins, record.games
@@ -360,7 +371,8 @@ local function SortEntries(entries)
     return entries
 end
 
--- The character being played: the spec they're in first, then the others.
+-- The character being played: the spec they're in, then shared brackets, then
+-- their other specs.
 local function MyEntries(entriesByBracket)
     local mine, currentSpec = {}, CurrentSpec()
     for order, bracket in ipairs(BRACKET_ORDER) do
@@ -385,6 +397,16 @@ end
 
 local GREY = "|cff808080"
 local TREND_COLORS = { climbing = "|cff40ff40", falling = "|cffff6060", steady = "|cffffffff" }
+
+local function SpecName(entry)
+    local spec = db.specs[entry.spec]
+    return spec and spec.name
+end
+
+local function EntryName(entry)
+    local spec = SpecName(entry)
+    return CharLabel(entry.key) .. (spec and " " .. spec or "")
+end
 
 local function RankText(record)
     local rank = record.rank or "?"
@@ -427,17 +449,16 @@ end
 local function Row_OnEnter(self)
     local entry = self.entry
     local record, pace, rules = entry.record, entry.pace, BRACKETS[entry.bracket]
-    local spec = db.specs[entry.spec]
     local tip = GameTooltip
     local function Line(label, value) tip:AddDoubleLine(label, value, 1, 0.82, 0, 1, 1, 1) end
     local function Note(text) tip:AddLine(text, 0.6, 0.6, 0.6, true) end
 
     tip:SetOwner(self, "ANCHOR_RIGHT")
-    tip:AddLine(CharLabel(entry.key) .. " " .. (spec and spec.name or ""))
+    tip:AddLine(EntryName(entry))
     tip:AddLine(rules.title .. ", " .. SeasonName(entry.season), 1, 1, 1)
     Line("Rating", ("%d (season best %d)"):format(record.rating, record.best))
     if record.mmr then Line("Matchmaking rating, last match", record.mmr) end
-    if record.ladder then Line("Spec ladder position", record.ladder) end
+    if record.ladder then Line(rules.shared and "Ladder position" or "Spec ladder position", record.ladder) end
     Line("Rank", RankText(record))
 
     tip:AddLine(" ")
@@ -525,10 +546,8 @@ local function DrawGraph(entry)
         graph.title:SetText("")
         return
     end
-    local spec = db.specs[entry.spec]
     local previous = PreviousRecord(entry.season, entry.key, entry.spec, entry.bracket)
-    local label = ("%s %s, %s: rating by matches played"):format(CharLabel(entry.key), spec and spec.name or "",
-        BRACKETS[entry.bracket].title)
+    local label = ("%s, %s: rating by matches played"):format(EntryName(entry), BRACKETS[entry.bracket].title)
     local points = entry.record.points
     if #points < 2 then
         graph.title:SetText(label .. GREY .. " (appears after more matches)|r")
@@ -726,8 +745,8 @@ UpdateUI = function()
         row.entry = entry
         first = first or entry
         if SameEntry(entry, UI.selected) then graphed = entry end
-        local spec = db.specs[entry.spec]
-        row.icon:SetTexture(spec and spec.icon)
+        local spec, char = db.specs[entry.spec], db.chars[entry.key]
+        row.icon:SetTexture(spec and spec.icon or char and "Interface\\Icons\\ClassIcon_" .. char.class)
         row.mine:SetShown(marked)
         row.cells.name:SetText(name)
         row.cells.rating:SetText(entry.record.rating)
@@ -739,10 +758,6 @@ UpdateUI = function()
         row:Show()
         y = y + ROW_HEIGHT
     end
-    local function SpecName(entry)
-        local spec = db.specs[entry.spec]
-        return spec and spec.name or ""
-    end
 
     local entriesByBracket = {}
     for _, bracket in ipairs(BRACKET_ORDER) do
@@ -752,13 +767,14 @@ UpdateUI = function()
     local mine = MyEntries(entriesByBracket)
     if #mine > 0 then AddHeader(CharLabel(myKey)) end
     for _, entry in ipairs(mine) do
-        AddRow(entry, SpecName(entry) .. " " .. BRACKETS[entry.bracket].short, false)
+        local spec = SpecName(entry)
+        AddRow(entry, (spec and spec .. " " or "") .. BRACKETS[entry.bracket].short, false)
     end
     for _, bracket in ipairs(BRACKET_ORDER) do
         local entries = entriesByBracket[bracket]
         if #entries > 0 then AddHeader(BRACKETS[bracket].title) end
         for _, entry in ipairs(entries) do
-            AddRow(entry, CharLabel(entry.key) .. " " .. SpecName(entry), entry.key == myKey)
+            AddRow(entry, EntryName(entry), entry.key == myKey)
         end
     end
     graphed = graphed or first
@@ -810,7 +826,7 @@ local function MinimapButton_OnEnter(self)
     local season, spec = LatestSeason(), CurrentSpec()
     local shown = false
     for _, bracket in ipairs(BRACKET_ORDER) do
-        local record = season and spec and FindRecord(season, myKey, spec, bracket)
+        local record = season and spec and FindRecord(season, myKey, SavedSpec(bracket, spec), bracket)
         if record and record.games > 0 then
             shown = true
             GameTooltip:AddDoubleLine(BRACKETS[bracket].title, ("%d (%s)"):format(record.rating, RankText(record)),
@@ -879,9 +895,8 @@ local function PrintSeason()
     Print(SeasonName(season))
     for _, bracket in ipairs(BRACKET_ORDER) do
         for _, entry in ipairs(SortEntries(Entries(season, bracket))) do
-            local spec = db.specs[entry.spec]
-            print(("  %s: %s %s, %d (%s), %d matches, %s won, %s"):format(BRACKETS[bracket].title,
-                CharLabel(entry.key), spec and spec.name or "", entry.record.rating, RankText(entry.record),
+            print(("  %s: %s, %d (%s), %d matches, %s won, %s"):format(BRACKETS[bracket].title,
+                EntryName(entry), entry.record.rating, RankText(entry.record),
                 entry.record.games, WinText(entry), PaceText(entry)))
         end
     end
@@ -962,7 +977,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         db = ClimbRateDB
         db.chars = db.chars or {}     -- ["Name-Realm"] = name, realm, class
         db.specs = db.specs or {}     -- [specID] = name, icon, role
-        db.seasons = db.seasons or {} -- [id].records["Name-Realm"][specID][bracket]
+        db.seasons = db.seasons or {} -- [id].records["Name-Realm"][specID or NO_SPEC][bracket]
         db.sort = SORT_VALUES[db.sort] and db.sort or "rating"
         db.minimapAngle = db.minimapAngle or 230 -- degrees, counterclockwise from the right
     elseif event == "PLAYER_ENTERING_WORLD" then

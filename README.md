@@ -28,7 +28,7 @@ Finds season-limited and exchangeable items (Medal of Conquest, Finery Funds, As
 
 ## [ClimbRate](addons/ClimbRate/)
 
-Compares your Solo Shuffle and Battleground Blitz season across characters and specs: rating, win rate, rating per match and distance to the next rank. `/climb`
+Compares your rated PvP season (Solo Shuffle, Battleground Blitz, 2v2 and 3v3) across characters and specs: rating, win rate, rating per match and distance to the next rank. `/climb`
 
 > Images are mockups drawn to match each addon's layout, not in-game screenshots.
 
