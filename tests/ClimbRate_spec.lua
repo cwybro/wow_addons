@@ -8,6 +8,14 @@ local test, equal, contains, lacks, plain = T.test, T.equal, T.contains, T.lacks
 -- A fake WoW client
 ----------------------------------------------------------------------
 
+-- Remember where things are placed, to read the window from top to bottom.
+local BasicWidget = T.widget
+T.widget = function()
+    local widget = BasicWidget()
+    widget.SetPoint = function(_, ...) widget.point = { ... } end
+    return widget
+end
+
 local SHUFFLE, BLITZ = 7, 9
 local RESTORATION, BALANCE = 105, 102
 local SPECS = {
@@ -250,12 +258,35 @@ end
 
 local function Cell(rowIndex, column) return plain(tostring(VisibleRows()[rowIndex].cells[column].text)) end
 
--- The character names the window lists, in order.
-local function Listed()
-    local names = {}
-    for i in ipairs(VisibleRows()) do names[i] = Cell(i, "name"):match("^%S+") end
-    return table.concat(names, ", ")
+-- The window's headers and rows from top to bottom, as { text, row }.
+local function Shown()
+    local shown = {}
+    for _, header in ipairs(ClimbRateFrame.headers) do
+        if header:IsShown() then shown[#shown + 1] = { y = header.point[3], text = plain(header.text) } end
+    end
+    for _, row in ipairs(VisibleRows()) do
+        shown[#shown + 1] = { y = row.point[3], text = plain(row.cells.name.text), row = row }
+    end
+    table.sort(shown, function(a, b) return a.y > b.y end)
+    return shown
 end
+
+-- The row names under a header, in order; nil if the header isn't there.
+local function Section(title)
+    local names
+    for _, item in ipairs(Shown()) do
+        if not item.row then
+            if names then break end
+            if item.text == title then names = {} end
+        elseif names then
+            names[#names + 1] = item.text
+        end
+    end
+    return names and table.concat(names, ", ")
+end
+
+-- The characters in the Blitz list, in order.
+local function Listed() return (Section("Battleground Blitz"):gsub(" Restoration", "")) end
 
 local function HoverRow(index)
     local row = VisibleRows()[index]
@@ -511,6 +542,82 @@ test("sorts win rates with too few matches last, either way", function()
     equal(Listed(), "Main, Alt, Newbie")
     ClickColumn("winRate")
     equal(Listed(), "Alt, Main, Newbie")
+end)
+
+test("keeps the character being played on top, whatever the sort", function()
+    LoginThree() -- playing Newbie
+    OpenWindow()
+    for _, column in ipairs({ "rating", "name", "toNext", "games", "winRate", "pace" }) do
+        for _ = 1, 2 do -- each direction
+            ClickColumn(column)
+            equal(Shown()[1].text, "Newbie")
+            equal(Section("Newbie"), "Restoration Blitz")
+        end
+    end
+    equal(Cell(1, "rating"), "1390")
+end)
+
+test("marks the character being played in the bracket lists", function()
+    LoginThree()
+    OpenWindow()
+    ClickColumn("games") -- rows are reused, so the mark has to move
+    ClickColumn("games")
+    local marked = {}
+    for _, item in ipairs(Shown()) do
+        if item.row and item.row.mine:IsShown() then marked[#marked + 1] = item.text end
+    end
+    equal(table.concat(marked, ", "), "Newbie Restoration")
+end)
+
+test("leaves out the top section for a character without rated matches", function()
+    LoginThree()
+    Login("Fresh")
+    OpenWindow()
+    equal(Section("Fresh"), nil)
+    equal(Shown()[1].text, "Battleground Blitz")
+    contains(plain(ClimbRateFrame.graph.title.text), "Main Restoration")
+end)
+
+test("puts the current spec first, and follows a switch", function()
+    SetServer(SHUFFLE, { rating = 1500, games = 20, rounds = 120, roundsWon = 60 })
+    SetServer(BLITZ, { rating = 1300, games = 30, wins = 17 })
+    Login("Alt")
+    SwitchSpec(2)
+    SetServer(BLITZ, { rating = 900, games = 12, wins = 5 })
+    Wait(10)
+    OpenWindow()
+    equal(Section("Alt"), "Balance Blitz, Restoration Shuffle, Restoration Blitz")
+    contains(plain(ClimbRateFrame.graph.title.text), "Alt Balance, Battleground Blitz")
+    SwitchSpec(1)
+    Wait(10)
+    equal(Section("Alt"), "Restoration Shuffle, Restoration Blitz, Balance Blitz")
+end)
+
+test("shows the character's own numbers for an older season", function()
+    LoginThree()
+    game.season = 43
+    game.character = "Alt"
+    SetServer(BLITZ, { rating = 700, games = 5, wins = 3 })
+    Login("Alt")
+    game.character = "Newbie"
+    Login("Newbie") -- hasn't played the new season
+    OpenWindow()
+    equal(Section("Newbie"), nil)
+    ClimbRateFrame.older.scripts.OnClick()
+    equal(Section("Newbie"), "Restoration Blitz")
+    equal(Cell(1, "rating"), "1390")
+end)
+
+test("graphs the character being played until another row is clicked", function()
+    LoginThree()
+    OpenWindow()
+    contains(plain(ClimbRateFrame.graph.title.text), "Newbie Restoration")
+    for _, item in ipairs(Shown()) do
+        if item.text == "Main Restoration" then item.row.scripts.OnClick(item.row) end
+    end
+    contains(plain(ClimbRateFrame.graph.title.text), "Main Restoration")
+    ClickColumn("name")
+    contains(plain(ClimbRateFrame.graph.title.text), "Main Restoration")
 end)
 
 test("draws a graph that stays inside its panel", function()

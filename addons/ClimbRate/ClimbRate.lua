@@ -12,8 +12,8 @@ local PREFIX = "|cff33ccffClimb Rate|r: "
 --   minTries: rounds (shuffle) or matches (Blitz) before a win rate counts
 local SHUFFLE, BLITZ = 7, 9
 local BRACKETS = {
-    [SHUFFLE] = { title = "Solo Shuffle", window = 10, minPace = 5, minTries = 60, unit = "rounds" },
-    [BLITZ] = { title = "Battleground Blitz", window = 20, minPace = 10, minTries = 20, unit = "matches" },
+    [SHUFFLE] = { title = "Solo Shuffle", short = "Shuffle", window = 10, minPace = 5, minTries = 60, unit = "rounds" },
+    [BLITZ] = { title = "Battleground Blitz", short = "Blitz", window = 20, minPace = 10, minTries = 20, unit = "matches" },
 }
 local BRACKET_ORDER = { SHUFFLE, BLITZ }
 
@@ -360,6 +360,25 @@ local function SortEntries(entries)
     return entries
 end
 
+-- The character being played: the spec they're in first, then the others.
+local function MyEntries(entriesByBracket)
+    local mine, currentSpec = {}, CurrentSpec()
+    for order, bracket in ipairs(BRACKET_ORDER) do
+        for _, entry in ipairs(entriesByBracket[bracket]) do
+            if entry.key == myKey then
+                entry.order = order
+                mine[#mine + 1] = entry
+            end
+        end
+    end
+    table.sort(mine, function(a, b)
+        if a.spec == b.spec then return a.order < b.order end
+        if a.spec == currentSpec or b.spec == currentSpec then return a.spec == currentSpec end
+        return a.spec < b.spec
+    end)
+    return mine
+end
+
 ----------------------------------------------------------------------
 -- Wording
 ----------------------------------------------------------------------
@@ -469,6 +488,11 @@ local function CreateRow(parent)
     row.selected = row:CreateTexture(nil, "BACKGROUND")
     row.selected:SetAllPoints()
     row.selected:SetColorTexture(1, 1, 1, 0.08)
+    -- Marks the character being played in the bracket lists.
+    row.mine = row:CreateTexture(nil, "ARTWORK")
+    row.mine:SetSize(2, ROW_HEIGHT - 6)
+    row.mine:SetPoint("LEFT")
+    row.mine:SetColorTexture(1, 0.82, 0, 0.9)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", 4, 0)
@@ -686,35 +710,55 @@ UpdateUI = function()
 
     local y, rowCount, headerCount = 0, 0, 0
     local graphed, first
+    local function AddHeader(text)
+        headerCount = headerCount + 1
+        local header = UI.headers[headerCount] or UI.content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        UI.headers[headerCount] = header
+        header:SetPoint("TOPLEFT", 4, -y - 8)
+        header:SetText(text)
+        header:Show()
+        y = y + HEADER_HEIGHT
+    end
+    local function AddRow(entry, name, marked)
+        rowCount = rowCount + 1
+        local row = UI.rows[rowCount] or CreateRow(UI.content)
+        UI.rows[rowCount] = row
+        row.entry = entry
+        first = first or entry
+        if SameEntry(entry, UI.selected) then graphed = entry end
+        local spec = db.specs[entry.spec]
+        row.icon:SetTexture(spec and spec.icon)
+        row.mine:SetShown(marked)
+        row.cells.name:SetText(name)
+        row.cells.rating:SetText(entry.record.rating)
+        row.cells.toNext:SetText(RankText(entry.record))
+        row.cells.games:SetText(entry.record.games)
+        row.cells.winRate:SetText(WinText(entry))
+        row.cells.pace:SetText(PaceText(entry))
+        row:SetPoint("TOPLEFT", 0, -y)
+        row:Show()
+        y = y + ROW_HEIGHT
+    end
+    local function SpecName(entry)
+        local spec = db.specs[entry.spec]
+        return spec and spec.name or ""
+    end
+
+    local entriesByBracket = {}
     for _, bracket in ipairs(BRACKET_ORDER) do
-        local entries = season and SortEntries(Entries(season, bracket)) or {}
-        if #entries > 0 then
-            headerCount = headerCount + 1
-            local header = UI.headers[headerCount] or UI.content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            UI.headers[headerCount] = header
-            header:SetPoint("TOPLEFT", 4, -y - 8)
-            header:SetText(BRACKETS[bracket].title)
-            header:Show()
-            y = y + HEADER_HEIGHT
-        end
+        entriesByBracket[bracket] = season and SortEntries(Entries(season, bracket)) or {}
+    end
+    -- First, so it's also what the graph shows until a row is clicked.
+    local mine = MyEntries(entriesByBracket)
+    if #mine > 0 then AddHeader(CharLabel(myKey)) end
+    for _, entry in ipairs(mine) do
+        AddRow(entry, SpecName(entry) .. " " .. BRACKETS[entry.bracket].short, false)
+    end
+    for _, bracket in ipairs(BRACKET_ORDER) do
+        local entries = entriesByBracket[bracket]
+        if #entries > 0 then AddHeader(BRACKETS[bracket].title) end
         for _, entry in ipairs(entries) do
-            rowCount = rowCount + 1
-            local row = UI.rows[rowCount] or CreateRow(UI.content)
-            UI.rows[rowCount] = row
-            row.entry = entry
-            first = first or entry
-            if SameEntry(entry, UI.selected) then graphed = entry end
-            local spec = db.specs[entry.spec]
-            row.icon:SetTexture(spec and spec.icon)
-            row.cells.name:SetText(CharLabel(entry.key) .. " " .. (spec and spec.name or ""))
-            row.cells.rating:SetText(entry.record.rating)
-            row.cells.toNext:SetText(RankText(entry.record))
-            row.cells.games:SetText(entry.record.games)
-            row.cells.winRate:SetText(WinText(entry))
-            row.cells.pace:SetText(PaceText(entry))
-            row:SetPoint("TOPLEFT", 0, -y)
-            row:Show()
-            y = y + ROW_HEIGHT
+            AddRow(entry, CharLabel(entry.key) .. " " .. SpecName(entry), entry.key == myKey)
         end
     end
     graphed = graphed or first

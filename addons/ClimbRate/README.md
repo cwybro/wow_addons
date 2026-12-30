@@ -13,7 +13,9 @@ See the [repo README](../../README.md#installing), or copy the `ClimbRate` folde
 
 Log in to each character, and switch once to each spec you play: the game only gives solo ratings for the spec you're in. After that, matches are recorded as you play.
 
-Click the banner on the minimap to open the window (or use `/climb`, `/climbrate`, or the addon compartment). Click a column title to sort, hover over a row for details, and click a row for its graph. The arrows by the season name show earlier seasons.
+Click the banner on the minimap to open the window (or use `/climb`, `/climbrate`, or the addon compartment). The character you're on is at the top, starting with the spec you're in. Below that, each bracket lists all your characters, with a gold bar beside the one you're on.
+
+Click a column title to sort the bracket lists, hover over a row for details, and click a row for its graph. The arrows by the season name show earlier seasons.
 
 ## What the numbers mean
 
